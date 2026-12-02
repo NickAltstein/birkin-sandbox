@@ -12,7 +12,6 @@ import {
   evaluateAndSignMCPCall,
   verifyReceiptIntegrity,
   sha256Hex,
-  formatLatency,
   formatVerificationMessage,
 } from "../lib/birkin-engine";
 import { EXPLOIT_SCENARIOS, ExploitScenario } from "../lib/scenarios";
@@ -469,12 +468,6 @@ policies:
 
           {/* Right Links & Exploit Deep-Link */}
           <div className="flex items-center gap-2.5 sm:gap-3 font-mono text-xs text-[#667085] whitespace-nowrap shrink-0">
-            <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-50 border border-slate-200/80 whitespace-nowrap shrink-0">
-              <span className="text-[10px] text-[#667085] uppercase">Browser receipt creation:</span>
-              <span className="text-[#111827] font-semibold">
-                {formatLatency(activeReceipt?.latencyMs)}
-              </span>
-            </div>
             <button
               onClick={() => setShowYamlModal(true)}
               className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-[#9EFFA9] text-[#111827] text-xs font-mono font-semibold border border-slate-200/80 transition-colors cursor-pointer whitespace-nowrap shrink-0"
@@ -631,7 +624,7 @@ policies:
               {(
                 [
                   { id: "DECENTRALIZED_NODE", label: "Browser simulation" },
-                  { id: "BYOK_CLOUD", label: "BYOK (Zero-Egress)" },
+                  { id: "BYOK_CLOUD", label: "BYOK keys" },
                   { id: "LOCAL_VPC", label: "Local / CI Runner" },
                 ] as const
               ).map((env) => (
@@ -765,7 +758,7 @@ policies:
           </div>
 
           <div className="p-3.5 rounded-xl border border-slate-200/80 bg-[#f8fafc] font-mono text-[11px] text-[#475467] leading-relaxed">
-            <span className="text-[#111827] font-semibold">Live Experiment:</span> Uncheck a policy gate above to watch the simulated call pass into green <span className="text-green-800 font-semibold">ALLOWED</span> state.
+            <span className="text-[#111827] font-semibold">Try it:</span> Uncheck a policy gate above to watch the simulated call pass into green <span className="text-green-800 font-semibold">ALLOWED</span> state.
           </div>
         </section>
 
@@ -1036,7 +1029,7 @@ policies:
             <a href="/privacy" className="hover:text-[#111827] transition-colors">
               Privacy Policy
             </a>
-            <span className="text-[#16a34a]">Local-First · Zero Data Egress</span>
+            <span className="text-[#16a34a]">Runs entirely in your browser</span>
           </div>
         </div>
       </footer>
@@ -1056,7 +1049,7 @@ policies:
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center gap-2 font-mono text-sm font-bold text-[#111827]">
                 <FileCode className="w-4 h-4 text-[#58718a]" />
-                <span>auditgpt.config.yaml &bull; Live Merge Gate</span>
+                <span>auditgpt.config.yaml &bull; Simulated merge gate</span>
               </div>
               <button
                 type="button"

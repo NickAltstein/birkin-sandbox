@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "birkin-sandbox",
+      "name": "receiptd-sandbox",
       "dependencies": {
         "clsx": "^2.1.1",
         "framer-motion": "^12.42.0",

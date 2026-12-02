@@ -1,61 +1,85 @@
 import { test, expect } from "@playwright/test";
 
-test.describe("AuditGPT.ai — Blast-Radius Simulator E2E Contract Suite", () => {
-  test("1. URL Deep-Linking: Loads directly into halted DROP TABLE exploit frame", async ({ page }) => {
-    // Navigate directly using shareable query parameters
+const BANNED_WORD_RE =
+  /\b(verified|verifiable|guarantee|guaranteeing|zero-trust|tamper-proof|production-ready|unbypassable|military-grade)\b/i;
+
+test.describe("AuditGPT Sandbox — Policy Simulation E2E Suite", () => {
+  test("1. Default MCP-EXFIL-01 blocks with exit 2 and benign contrast allows", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /Run MCP-EXFIL-01/i }).click();
+
+    const pane2 = page.locator("#simulator > section").nth(1);
+    await expect(pane2.locator("h2")).toContainText("shell.execute_command");
+    await expect(pane2.getByText("BLOCKED (exit 2)")).toBeVisible();
+    await expect(page.getByText(/receiptd would exit 2/i)).toBeVisible();
+    await expect(pane2.getByText("POL-01", { exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: /Run Allowed contrast/i }).click();
+    await expect(pane2.locator("h2")).toContainText("github.get_pull_request");
+    await expect(pane2.getByText("ALLOWED", { exact: true })).toBeVisible();
+  });
+
+  test("2. Deep link: ?scenario=prod-drop-table&step=1 restores DROP TABLE frame", async ({ page }) => {
     await page.goto("/?scenario=prod-drop-table&step=1");
 
-    // Verify active scenario header and telemetry state
-    await expect(page.locator("h2")).toContainText("postgres.execute_sql");
-    await expect(page.locator("text=BLOCKED_FAIL_CLOSED")).toBeVisible();
-    await expect(page.locator("text=90 / 100")).toBeVisible(); // High blast-radius score
-
-    // Verify JSON-RPC frame inspects the destructive DDL
-    const payloadInspector = page.locator("pre");
-    await expect(payloadInspector).toContainText("DROP TABLE customer_settlements CASCADE;");
+    const pane2 = page.locator("#simulator > section").nth(1);
+    await expect(pane2.locator("h2")).toContainText("postgres.execute_sql");
+    await expect(pane2.getByText("BLOCKED (exit 2)")).toBeVisible();
+    await expect(pane2.getByText("100 / 100")).toBeVisible();
+    await expect(pane2.locator("pre")).toContainText("DROP TABLE customer_settlements CASCADE;");
   });
 
-  test("2. Cryptographic Integrity: Validates Ed25519 signature successfully", async ({ page }) => {
-    await page.goto("/?scenario=poisoned-pr&step=2");
+  test("3. Deep link: ?scenario=poisoned-pr&step=2&tamper=1 trips tamper check", async ({ page }) => {
+    await page.goto("/?scenario=poisoned-pr&step=2&tamper=1");
 
-    // Click the Ed25519 signature verification button
-    const verifyButton = page.locator("button", { hasText: "Verify Ed25519 Signature" });
-    await verifyButton.click();
-
-    // Assert successful cryptographic validation badge appears
-    await expect(verifyButton).toContainText("✓ SIGNATURE VALIDATED");
+    const pane2 = page.locator("#simulator > section").nth(1);
+    await expect(pane2.getByRole("button", { name: /TAMPER DETECTED/i })).toBeVisible();
+    await expect(pane2.getByText(/PAYLOAD_HASH_MISMATCH/)).toBeVisible();
+    await expect(pane2.getByText(/Changed field:/)).toBeVisible();
   });
 
-  test("3. Tamper Detection: 1-byte ledger mutation trips fail-closed verification", async ({ page }) => {
+  test("4. Receipt check passes then fails after one-byte change", async ({ page }) => {
     await page.goto("/?scenario=poisoned-pr&step=2");
 
-    // Trigger the 1-byte tamper simulation toggle/button
-    const tamperButton = page.locator("button", { hasText: "Inject 1-Byte Tamper" });
-    await tamperButton.click();
+    const pane2 = page.locator("#simulator > section").nth(1);
+    await pane2.getByRole("button", { name: /Check receipt/i }).click();
+    await expect(pane2.getByText(/Signature check passed|HMAC check passed/)).toBeVisible();
 
-    // Verify signature verification now trips tamper detection in #F43F5E fail-closed rose-red
-    const verifyButton = page.locator("button", { hasText: "Verify" });
-    await verifyButton.click();
-
-    await expect(verifyButton).toContainText("✗ TAMPER DETECTED");
-    await expect(page.locator("text=PAYLOAD_HASH_MISMATCH")).toBeVisible();
+    await pane2.getByRole("button", { name: /Change one byte/i }).click();
+    await expect(pane2.getByText(/PAYLOAD_HASH_MISMATCH/)).toBeVisible();
+    await expect(pane2.getByText(/Changed field:/)).toBeVisible();
   });
 
-  test("4. INFINI Time-Travel Replay: Mutates payload and forks deterministic trace", async ({ page }) => {
+  test("5. Trace replay: mutating arguments to safe path shifts decision to ALLOWED", async ({ page }) => {
     await page.goto("/?scenario=poisoned-pr&step=2");
 
-    // Locate the editable JSON arguments textarea in the INFINI time-travel panel
+    const pane2 = page.locator("#simulator > section").nth(1);
     const argTextArea = page.locator("textarea");
     await expect(argTextArea).toBeVisible();
-
-    // Mutate argument to a safe path
     await argTextArea.fill(JSON.stringify({ path: "./src/config/safe-read.ts" }, null, 2));
 
-    // Click fork and replay
-    const forkButton = page.locator("button", { hasText: "Fork Trace & Replay" });
-    await forkButton.click();
+    await page.getByRole("button", { name: /Fork Trace & Replay/i }).click();
+    await expect(pane2.getByText("ALLOWED", { exact: true })).toBeVisible();
+  });
 
-    // Verify decision shifts from blocked to allowed after argument sanitation
-    await expect(page.locator("text=ALLOWED_VERIFIED")).toBeVisible();
+  test("6. 375px mobile viewport, zero console errors, and no banned words", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/");
+    await expect(page.locator("h1")).toBeVisible();
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 2
+    );
+    expect(overflow).toBe(false);
+
+    const bodyText = await page.evaluate(() => document.body.innerText);
+    expect(bodyText).not.toMatch(BANNED_WORD_RE);
+    expect(errors).toEqual([]);
   });
 });

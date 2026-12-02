@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { BlastRadiusSimulator } from "@/features/blast-radius-simulator";
 
 export const metadata: Metadata = {
-  title: "AuditGPT Sandbox — Browser-Side Policy Simulation for Hooked Tool Calls",
+  title: "Receiptd Policy Simulation — Browser Sandbox",
   description:
-    "Interactive adversarial MCP attack vector simulator, canonical JSON (sorted keys) serialization, WebCrypto Ed25519 execution receipts, and SHA-256 Merkle audit ledgers.",
+    "Interactive browser simulation of Receiptd's PreToolUse policy gate, sorted-key JSON receipts, and one-byte tamper detection.",
 };
 
 export default function RootPage() {

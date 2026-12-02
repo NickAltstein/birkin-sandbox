@@ -14,9 +14,29 @@ const fragmentMono = Fragment_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AuditGPT Sandbox — Browser-Side Policy Simulation for Hooked Tool Calls",
+  metadataBase: new URL("https://sandbox.auditgpt.ai"),
+  title: "Receiptd Policy Simulation — Browser Sandbox",
   description:
-    "Deterministic fail-closed PreToolUse runtime hooks, Ed25519 execution receipts, and pre-merge CI blast-radius gating for autonomous AI agents.",
+    "Browser-side simulation of Receiptd's PreToolUse policy gate: watch a hooked tool call block with exit 2, check a receipt, and trip tamper detection on a one-byte change.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    title: "Receiptd Policy Simulation — Browser Sandbox",
+    description:
+      "Browser-side simulation of Receiptd's PreToolUse policy gate with sorted-key JSON receipts and one-byte tamper detection.",
+    url: "https://sandbox.auditgpt.ai",
+    siteName: "AuditGPT Sandbox",
+    images: [
+      {
+        url: "/og-sandbox.png",
+        width: 1280,
+        height: 800,
+        alt: "Receiptd browser policy simulation interface",
+      },
+    ],
+    type: "website",
+  },
 };
 
 export default function RootLayout({

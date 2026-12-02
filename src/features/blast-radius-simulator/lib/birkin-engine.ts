@@ -66,7 +66,7 @@ export const DEFAULT_POLICIES: PolicyRule[] = [
     action: "BLOCK_FAIL_CLOSED",
   },
   {
-    id: "POL-03",
+    id: "SIM-01",
     name: "NO_RECURSIVE_SUBAGENT_SPAWN",
     enabled: true,
     pattern: /\b(spawn_agent|fork_worker|max_retries.*[5-9]\d*)/i,

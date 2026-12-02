@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 const BANNED_WORD_RE =
-  /\b(verified|verifiable|guarantee|guaranteeing|zero-trust|tamper-proof|production-ready|unbypassable|military-grade)\b/i;
+  /\b(verified|verifiable|guarantee|guaranteeing|zero-trust|tamper-proof|proof|proves|production-ready|unbypassable|military-grade)\b/i;
 
 test.describe("AuditGPT Sandbox — Policy Simulation E2E Suite", () => {
   test("1. Default MCP-EXFIL-01 blocks with exit 2 and benign contrast allows", async ({ page }) => {

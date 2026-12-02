@@ -2,16 +2,11 @@ import type { ExecutionReceipt } from "../lib/birkin-engine";
 
 interface StatusBadgeProps {
   decision: ExecutionReceipt["decision"];
-  compact?: boolean;
 }
 
-export function StatusBadge({ decision, compact = false }: StatusBadgeProps) {
+export function StatusBadge({ decision }: StatusBadgeProps) {
   const isBlocked = decision === "BLOCKED_FAIL_CLOSED";
-  const label = isBlocked
-    ? compact
-      ? "BLOCKED (exit 2)"
-      : "BLOCKED (exit 2)"
-    : "ALLOWED";
+  const label = isBlocked ? "BLOCKED (exit 2)" : "ALLOWED";
 
   return (
     <span

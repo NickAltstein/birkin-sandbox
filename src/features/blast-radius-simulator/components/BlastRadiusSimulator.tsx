@@ -386,7 +386,7 @@ export function BlastRadiusSimulator() {
   const generatedYaml = useMemo(() => {
     const pol01 = policies.find((p) => p.id === "POL-01")?.enabled ?? true;
     const pol02 = policies.find((p) => p.id === "POL-02")?.enabled ?? true;
-    const pol03 = policies.find((p) => p.id === "POL-03")?.enabled ?? true;
+    const sim01 = policies.find((p) => p.id === "SIM-01")?.enabled ?? true;
 
     return `version: "1.2"
 environment: "${envMode}"
@@ -402,7 +402,7 @@ bounds:
 policies:
   POL-01_ENV_EXFILTRATION: ${pol01}
   POL-02_DESTRUCTIVE_DDL_OR_FS: ${pol02}
-  POL-03_ILLUSTRATIVE_RECURSIVE_SPAWN: ${pol03}`;
+  SIM-01_ILLUSTRATIVE_RECURSIVE_SPAWN: ${sim01}`;
   }, [envMode, policies]);
 
   const handleCopyYaml = () => {
@@ -561,7 +561,7 @@ policies:
                       : "1. Tool call · 2. Allowed by policy"
                     : "Preparing demo…"}
                 </p>
-                {activeReceipt && <StatusBadge decision={activeReceipt.decision} compact />}
+                {activeReceipt && <StatusBadge decision={activeReceipt.decision} />}
               </div>
               {activeReceipt && (
                 <>

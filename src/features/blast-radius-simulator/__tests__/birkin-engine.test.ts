@@ -219,6 +219,8 @@ describe("Birkin Deterministic Crypto Engine & Policy Firewall", () => {
     expect(receipt.matchedRules).toContain("POL-01");
     expect(receipt.matchedRules).toContain("POL-02");
     expect(receipt.blastRadiusScore).toBe(100);
+    expect(DEFAULT_POLICIES.some((p) => p.id === "SIM-01")).toBe(true);
+    expect(DEFAULT_POLICIES.some((p) => p.id === "POL-03")).toBe(false);
   });
 
   test("Latency formatting: handles sub-0.01ms, measured floats, and idle", () => {

@@ -12,7 +12,6 @@ import {
   evaluateAndSignMCPCall,
   verifyReceiptIntegrity,
   sha256Hex,
-  formatLatency,
   formatVerificationMessage,
 } from "../lib/birkin-engine";
 import { EXPLOIT_SCENARIOS, ExploitScenario } from "../lib/scenarios";
@@ -439,37 +438,36 @@ policies:
 
   return (
     <div className="min-h-screen bg-[#ebeff5] text-[#242426] font-sans selection:bg-[#9EFFA9] selection:text-[#111827]">
-      {/* Top Floating Header Bar Aligned with AuditGPT Design System */}
+      {/* Top floating header bar with the Receiptd lockup */}
       <header className="sticky top-3 z-40 mx-auto max-w-7xl px-4 py-2">
         <nav className="flex items-center justify-between gap-4 rounded-full border border-slate-200/80 bg-white/95 px-3 py-2.5 shadow-xs sm:px-5 backdrop-blur-md">
           <div className="flex items-center gap-3.5 whitespace-nowrap shrink-0">
             <a
-              href="https://auditgpt.ai"
-              className="flex shrink-0 items-center gap-[6px] whitespace-nowrap text-[#0b100d]"
-              aria-label="AuditGPT home"
+              href="https://github.com/NickAltstein/receiptd"
+              className="flex shrink-0 items-center whitespace-nowrap"
+              aria-label="Receiptd on GitHub"
             >
               <img
-                src="/logo-shield-pale-outline.png"
-                alt=""
-                width={44}
-                height={47}
-                className="h-auto w-8 shrink-0 sm:w-11"
+                src="/receiptd-lockup-black.png"
+                alt="Receiptd"
+                width={501}
+                height={128}
+                className="h-6 w-auto shrink-0 sm:h-7"
               />
-              <span className="text-xl font-extrabold tracking-[-0.055em] sm:text-[25px]">AuditGPT</span>
+            </a>
+            <a
+              href="https://auditgpt.ai"
+              className="hidden sm:inline font-mono text-[11px] text-[#667085] hover:text-[#111827] transition-colors whitespace-nowrap"
+            >
+              hosted on auditgpt.ai
             </a>
             <span className="hidden xl:inline-flex items-center rounded-full bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#475467] whitespace-nowrap shrink-0">
-              Receiptd policy simulation
+              Policy simulation
             </span>
           </div>
 
           {/* Right Links & Exploit Deep-Link */}
           <div className="flex items-center gap-2.5 sm:gap-3 font-mono text-xs text-[#667085] whitespace-nowrap shrink-0">
-            <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-50 border border-slate-200/80 whitespace-nowrap shrink-0">
-              <span className="text-[10px] text-[#667085] uppercase">Browser receipt creation:</span>
-              <span className="text-[#111827] font-semibold">
-                {formatLatency(activeReceipt?.latencyMs)}
-              </span>
-            </div>
             <button
               onClick={() => setShowYamlModal(true)}
               className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-[#9EFFA9] text-[#111827] text-xs font-mono font-semibold border border-slate-200/80 transition-colors cursor-pointer whitespace-nowrap shrink-0"
@@ -477,12 +475,6 @@ policies:
               <FileCode className="w-3.5 h-3.5 text-[#58718a]" />
               <span>Export CI Gate YAML &rarr;</span>
             </button>
-            <a
-              href="https://auditgpt.ai"
-              className="hidden lg:inline-block px-3 py-1.5 rounded-full text-[#475467] hover:text-[#111827] hover:bg-slate-100 border border-slate-200/80 transition-colors text-xs font-mono whitespace-nowrap shrink-0"
-            >
-              &larr; auditgpt.ai
-            </a>
             <button
               onClick={handleCopyLink}
               className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#111827] text-white text-xs font-mono hover:bg-[#242426] transition-colors cursor-pointer whitespace-nowrap shrink-0"
@@ -632,7 +624,7 @@ policies:
               {(
                 [
                   { id: "DECENTRALIZED_NODE", label: "Browser simulation" },
-                  { id: "BYOK_CLOUD", label: "BYOK (Zero-Egress)" },
+                  { id: "BYOK_CLOUD", label: "BYOK keys" },
                   { id: "LOCAL_VPC", label: "Local / CI Runner" },
                 ] as const
               ).map((env) => (
@@ -766,7 +758,7 @@ policies:
           </div>
 
           <div className="p-3.5 rounded-xl border border-slate-200/80 bg-[#f8fafc] font-mono text-[11px] text-[#475467] leading-relaxed">
-            <span className="text-[#111827] font-semibold">Live Experiment:</span> Uncheck a policy gate above to watch the simulated call pass into green <span className="text-green-800 font-semibold">ALLOWED</span> state.
+            <span className="text-[#111827] font-semibold">Try it:</span> Uncheck a policy gate above to watch the simulated call pass into green <span className="text-green-800 font-semibold">ALLOWED</span> state.
           </div>
         </section>
 
@@ -1017,15 +1009,17 @@ policies:
 
       {/* Clean Minimal Footer */}
       <footer className="border-t border-slate-200/80 bg-white/60 px-6 py-4 mt-8">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs text-[#667085]">
-          <div className="flex items-center gap-2">
+        <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-4 font-mono text-xs text-[#667085] whitespace-nowrap">
+          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+            <img src="/receiptd-lockup-black.png" alt="Receiptd" width={501} height={128} className="h-4 w-auto opacity-80" />
+            <span>&bull;</span>
             <span>&copy; 2026 AuditGPT.ai</span>
             <span>&bull;</span>
             <span>Runtime Evidence: <a href="https://github.com/NickAltstein/receiptd" target="_blank" rel="noopener noreferrer" className="text-[#16a34a] font-semibold hover:underline">Receiptd</a></span>
             <span>&bull;</span>
             <span>Trace Replay: <a href="https://github.com/NickAltstein/infini" target="_blank" rel="noopener noreferrer" className="text-[#58718a] font-semibold hover:underline">INFINI</a></span>
           </div>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1">
             <a href="https://auditgpt.ai" className="hover:text-[#111827] transition-colors">
               &larr; Return to AuditGPT.ai
             </a>
@@ -1035,7 +1029,7 @@ policies:
             <a href="/privacy" className="hover:text-[#111827] transition-colors">
               Privacy Policy
             </a>
-            <span className="text-[#16a34a]">Local-First · Zero Data Egress</span>
+            <span className="text-[#16a34a]">Runs entirely in your browser</span>
           </div>
         </div>
       </footer>
@@ -1055,7 +1049,7 @@ policies:
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center gap-2 font-mono text-sm font-bold text-[#111827]">
                 <FileCode className="w-4 h-4 text-[#58718a]" />
-                <span>auditgpt.config.yaml &bull; Live Merge Gate</span>
+                <span>auditgpt.config.yaml &bull; Simulated merge gate</span>
               </div>
               <button
                 type="button"

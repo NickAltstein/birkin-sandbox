@@ -456,6 +456,12 @@ policies:
                 className="h-6 w-auto shrink-0 sm:h-7"
               />
             </a>
+            <a
+              href="https://auditgpt.ai"
+              className="hidden sm:inline font-mono text-[11px] text-[#667085] hover:text-[#111827] transition-colors whitespace-nowrap"
+            >
+              hosted on auditgpt.ai
+            </a>
             <span className="hidden xl:inline-flex items-center rounded-full bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#475467] whitespace-nowrap shrink-0">
               Policy simulation
             </span>
@@ -476,12 +482,6 @@ policies:
               <FileCode className="w-3.5 h-3.5 text-[#58718a]" />
               <span>Export CI Gate YAML &rarr;</span>
             </button>
-            <a
-              href="https://auditgpt.ai"
-              className="hidden lg:inline-block px-3 py-1.5 rounded-full text-[#475467] hover:text-[#111827] hover:bg-slate-100 border border-slate-200/80 transition-colors text-xs font-mono whitespace-nowrap shrink-0"
-            >
-              &larr; auditgpt.ai
-            </a>
             <button
               onClick={handleCopyLink}
               className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#111827] text-white text-xs font-mono hover:bg-[#242426] transition-colors cursor-pointer whitespace-nowrap shrink-0"

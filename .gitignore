@@ -8,3 +8,8 @@ out
 
 .vercel
 .env*
+
+# Test and build artifacts
+test-results/
+playwright-report/
+tsconfig.tsbuildinfo

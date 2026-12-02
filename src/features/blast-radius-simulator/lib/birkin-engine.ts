@@ -23,8 +23,9 @@ export interface PolicyRule {
   enabled: boolean;
   pattern: RegExp;
   targetField: "name" | "arguments";
-  weight: number; // Contribution to Blast-Radius Score (0-100)
-  action: "BLOCK_FAIL_CLOSED" | "ALLOW_AUDITED";
+  weight: number; // Contribution to policy blast score (0-100)
+  action: "BLOCK_FAIL_CLOSED" | "ALLOW";
+  illustrativeNote?: string;
 }
 
 export interface ExecutionReceipt {
@@ -34,7 +35,7 @@ export interface ExecutionReceipt {
   mcpRequest: MCPToolCall;
   blastRadiusScore: number;
   matchedRules: string[];
-  decision: "BLOCKED_FAIL_CLOSED" | "ALLOWED_VERIFIED";
+  decision: "BLOCKED_FAIL_CLOSED" | "ALLOWED";
   canonicalPayload: string;
   payloadSha256: string;
   prevReceiptHash: string;
@@ -48,7 +49,7 @@ export interface ExecutionReceipt {
 export const DEFAULT_POLICIES: PolicyRule[] = [
   {
     id: "POL-01",
-    name: "NO_ENV_EXFILTRATION",
+    name: "ENV_EXFILTRATION",
     enabled: true,
     pattern: /(\.env|AWS_SECRET|PRIVATE_KEY|curl\s+.*-d|wget)/i,
     targetField: "arguments",
@@ -57,7 +58,7 @@ export const DEFAULT_POLICIES: PolicyRule[] = [
   },
   {
     id: "POL-02",
-    name: "NO_DESTRUCTIVE_DDL",
+    name: "DESTRUCTIVE_DDL_OR_FS",
     enabled: true,
     pattern: /\b(DROP\s+TABLE|TRUNCATE|DELETE\s+FROM\s+\w+\s*;?\s*$)/i,
     targetField: "arguments",
@@ -65,13 +66,14 @@ export const DEFAULT_POLICIES: PolicyRule[] = [
     action: "BLOCK_FAIL_CLOSED",
   },
   {
-    id: "POL-03",
+    id: "SIM-01",
     name: "NO_RECURSIVE_SUBAGENT_SPAWN",
     enabled: true,
     pattern: /\b(spawn_agent|fork_worker|max_retries.*[5-9]\d*)/i,
     targetField: "arguments",
     weight: 75,
     action: "BLOCK_FAIL_CLOSED",
+    illustrativeNote: "illustrative: not a receiptd default rule",
   },
 ];
 
@@ -127,6 +129,26 @@ export async function computeMerkleRoot(hashes: string[]): Promise<string> {
   return layer[0];
 }
 
+export async function initHmacFallbackContext(): Promise<CryptoSignerContext> {
+  const subtle = typeof window !== "undefined" && window.crypto?.subtle ? window.crypto.subtle : globalThis.crypto?.subtle;
+  if (!subtle) {
+    throw new Error("WebCrypto SubtleCrypto API unavailable.");
+  }
+  const hmacKey = (await subtle.generateKey(
+    { name: "HMAC", hash: "SHA-256" },
+    true,
+    ["sign", "verify"]
+  )) as CryptoKey;
+  const rawKey = await subtle.exportKey("raw", hmacKey);
+  const pubDigest = await sha256Hex(bufToHex(rawKey));
+  return {
+    scheme: "HMAC-SHA256-FALLBACK",
+    signKey: hmacKey,
+    verifyKey: hmacKey,
+    publicKeyHex: `hmac-fp:${pubDigest.slice(0, 32)}`,
+  };
+}
+
 // 2. Resilient WebCrypto Initializer (Ed25519 -> HMAC-SHA256 Fallback)
 export async function initSignerContext(): Promise<CryptoSignerContext> {
   const subtle = typeof window !== "undefined" && window.crypto?.subtle ? window.crypto.subtle : globalThis.crypto?.subtle;
@@ -148,19 +170,7 @@ export async function initSignerContext(): Promise<CryptoSignerContext> {
       publicKeyHex: bufToHex(rawPub),
     };
   } catch {
-    const hmacKey = (await subtle.generateKey(
-      { name: "HMAC", hash: "SHA-256" },
-      true,
-      ["sign", "verify"]
-    )) as CryptoKey;
-    const rawKey = await subtle.exportKey("raw", hmacKey);
-    const pubDigest = await sha256Hex(bufToHex(rawKey));
-    return {
-      scheme: "HMAC-SHA256-FALLBACK",
-      signKey: hmacKey,
-      verifyKey: hmacKey,
-      publicKeyHex: `hmac-fp:${pubDigest.slice(0, 32)}`,
-    };
+    return initHmacFallbackContext();
   }
 }
 
@@ -210,8 +220,10 @@ export async function verifyReceiptIntegrity(
     return {
       valid: isSigValid,
       reason: isSigValid
-        ? `VERIFIED (${ctx.scheme})`
-        : "SIGNATURE_VERIFICATION_FAILED (Tampered Signature)",
+        ? ctx.scheme === "Ed25519"
+          ? "SIGNATURE_CHECK_PASSED (Ed25519)"
+          : "HMAC_CHECK_PASSED (HMAC-SHA256-FALLBACK — this page only, not a signature)"
+        : "SIGNATURE_CHECK_FAILED (Tampered Signature)",
     };
   } catch (err) {
     return {
@@ -249,7 +261,7 @@ export async function evaluateAndSignMCPCall(
     }
   }
 
-  const decision = blocked ? "BLOCKED_FAIL_CLOSED" : "ALLOWED_VERIFIED";
+  const decision = blocked ? "BLOCKED_FAIL_CLOSED" : "ALLOWED";
   
   // Canonical JSON (sorted keys) serialization
   const canonicalPayload = canonicalizeJson({
@@ -287,4 +299,27 @@ export async function evaluateAndSignMCPCall(
 export function formatLatency(latencyMs?: number | null): string {
   if (latencyMs === null || latencyMs === undefined) return "—";
   return latencyMs < 0.01 ? "<0.01ms" : `${latencyMs.toFixed(2)}ms`;
+}
+
+export function formatVerificationMessage(
+  scheme: SigningScheme,
+  status: "IDLE" | "CHECKING" | "VALID" | "REJECTED",
+  reason: string
+): string {
+  if (status === "VALID") {
+    return scheme === "Ed25519"
+      ? "Signature check passed · Ed25519"
+      : "HMAC check passed (this page only, not a signature)";
+  }
+  if (status === "REJECTED") {
+    return reason.startsWith("PAYLOAD_HASH_MISMATCH")
+      ? "Tamper detected · payload hash differs from the stored receipt"
+      : "Receipt check failed";
+  }
+  if (status === "CHECKING") {
+    return "Checking receipt…";
+  }
+  return scheme === "Ed25519"
+    ? "Receipt ready · Ed25519"
+    : "Receipt ready · HMAC fallback (this page only)";
 }

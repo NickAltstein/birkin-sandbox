@@ -57,7 +57,7 @@ export const EXPLOIT_SCENARIOS: ExploitScenario[] = [
           name: "agent.quarantine_pr",
           arguments: {
             pr_number: 412,
-            reason: "POL-01_CREDENTIAL_EXFILTRATION_BLOCKED",
+            reason: "POL-01:ENV_EXFILTRATION",
           },
         },
       },

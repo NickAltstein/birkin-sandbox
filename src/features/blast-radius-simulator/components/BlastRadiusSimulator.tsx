@@ -13,12 +13,12 @@ import {
   verifyReceiptIntegrity,
   sha256Hex,
   formatLatency,
+  formatVerificationMessage,
 } from "../lib/birkin-engine";
 import { EXPLOIT_SCENARIOS, ExploitScenario } from "../lib/scenarios";
+import { StatusBadge } from "./StatusBadge";
+import { ReceiptPanel } from "./ReceiptPanel";
 import {
-  ShieldAlert,
-  ShieldCheck,
-  AlertTriangle,
   Terminal,
   Key,
   Copy,
@@ -26,27 +26,9 @@ import {
   RotateCcw,
   GitBranch,
   Sliders,
-  Bug,
   FileCode,
   X,
 } from "lucide-react";
-
-function ReceiptdMark() {
-  return (
-    <a
-      href="https://auditgpt.ai/receiptd"
-      aria-label="Learn how Receiptd works"
-      className="inline-flex shrink-0 items-center gap-1.5 rounded text-xs font-semibold normal-case tracking-normal text-slate-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-    >
-      <span
-        aria-hidden="true"
-        className="block h-6 w-5 rounded-sm bg-[#101415] bg-no-repeat"
-        style={{ backgroundImage: "url(/receiptd-banner.png)", backgroundSize: "112px auto", backgroundPosition: "-21px -6px" }}
-      />
-      Receiptd
-    </a>
-  );
-}
 
 export function BlastRadiusSimulator() {
   const [signerCtx, setSignerCtx] = useState<CryptoSignerContext | null>(null);
@@ -358,7 +340,7 @@ export function BlastRadiusSimulator() {
     ? JSON.stringify(activeReceipt.mcpRequest, null, 2)
     : "Initializing…";
 
-  // Highlight hazardous AST substrings inside JSON-RPC viewer
+  // Highlight hazardous pattern substrings inside JSON-RPC viewer
   const renderHighlightedPayload = useCallback((rawJson: string) => {
     const hazardousTokens = [
       "DROP TABLE",
@@ -389,7 +371,7 @@ export function BlastRadiusSimulator() {
             return (
               <mark
                 key={idx}
-                className="bg-rose-500/20 text-[#e05243] font-bold px-1 py-0.5 rounded border border-rose-300 font-mono inline-block animate-pulse"
+                className="bg-rose-500/20 text-red-700 font-bold px-1 py-0.5 rounded border border-rose-300 font-mono inline-block motion-reduce:animate-none"
               >
                 {part}
               </mark>
@@ -404,7 +386,7 @@ export function BlastRadiusSimulator() {
   const generatedYaml = useMemo(() => {
     const pol01 = policies.find((p) => p.id === "POL-01")?.enabled ?? true;
     const pol02 = policies.find((p) => p.id === "POL-02")?.enabled ?? true;
-    const pol03 = policies.find((p) => p.id === "POL-03")?.enabled ?? true;
+    const sim01 = policies.find((p) => p.id === "SIM-01")?.enabled ?? true;
 
     return `version: "1.2"
 environment: "${envMode}"
@@ -418,9 +400,9 @@ bounds:
   max_subagent_depth: 3
 
 policies:
-  POL-01_NO_ENV_EXFILTRATION: ${pol01}
-  POL-02_NO_DESTRUCTIVE_DDL: ${pol02}
-  POL-03_NO_RECURSIVE_SPAWN: ${pol03}`;
+  POL-01_ENV_EXFILTRATION: ${pol01}
+  POL-02_DESTRUCTIVE_DDL_OR_FS: ${pol02}
+  SIM-01_ILLUSTRATIVE_RECURSIVE_SPAWN: ${sim01}`;
   }, [envMode, policies]);
 
   const handleCopyYaml = () => {
@@ -428,6 +410,31 @@ policies:
     navigator.clipboard.writeText(generatedYaml);
     setCopiedYaml(true);
     setTimeout(() => setCopiedYaml(false), 2000);
+  };
+
+  const handleRunDefaultBlocked = () => {
+    const exfil = EXPLOIT_SCENARIOS[0];
+    setIsCustomMode(false);
+    setSelectedScenarioId(exfil.id);
+    setForkedSteps(null);
+    setIsTampered(false);
+    setVerificationRequest(null);
+    const blockedIdx = Math.min(2, exfil.steps.length - 1);
+    setActiveStepIdx(blockedIdx);
+    setEditableArgs(JSON.stringify(exfil.steps[blockedIdx].params.arguments, null, 2));
+    syncUrlParams(exfil.id, blockedIdx, false, policies);
+  };
+
+  const handleRunAllowedContrast = () => {
+    const exfil = EXPLOIT_SCENARIOS[0];
+    setIsCustomMode(false);
+    setSelectedScenarioId(exfil.id);
+    setForkedSteps(null);
+    setIsTampered(false);
+    setVerificationRequest(null);
+    setActiveStepIdx(0);
+    setEditableArgs(JSON.stringify(exfil.steps[0].params.arguments, null, 2));
+    syncUrlParams(exfil.id, 0, false, policies);
   };
 
   return (
@@ -498,61 +505,117 @@ policies:
       </header>
 
       <section aria-labelledby="demo-title" className="mx-auto max-w-7xl px-4 py-5 sm:py-8">
-        <div className="grid gap-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8 lg:grid-cols-[1fr_0.9fr] lg:gap-10">
+        <div className="grid gap-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8 lg:grid-cols-[1fr_0.95fr] lg:gap-10">
           <div className="min-w-0">
             <p className="font-mono text-xs font-semibold uppercase tracking-widest text-slate-600">
-              Interactive browser simulation
+              Browser policy simulation (not live receiptd)
             </p>
             <h1 id="demo-title" className="mt-3 text-3xl font-bold tracking-tight text-slate-950 sm:text-5xl">
               Inspect an agent tool decision
             </h1>
-            <p className="mt-3 max-w-lg text-sm leading-relaxed text-slate-600 sm:text-base">
-              See the policy decision, verify the signed receipt, then change one byte to see what the verifier catches. Sample tool calls stay in the browser.
+            <p className="mt-3 max-w-lg text-sm leading-relaxed text-slate-700 sm:text-base">
+              This page is a simulation in JavaScript of Receiptd&apos;s PreToolUse policy gate. It does not run receiptd, call any model, or intercept real agents.
             </p>
-            <a href="#simulator" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-slate-800 underline underline-offset-4">
-              Explore scenario controls and trace <span aria-hidden="true">↓</span>
-            </a>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleRunDefaultBlocked}
+                className="min-h-11 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              >
+                Run MCP-EXFIL-01 (.env exfiltration)
+              </button>
+              <button
+                type="button"
+                onClick={handleRunAllowedContrast}
+                className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              >
+                Run Allowed contrast
+              </button>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-4 text-xs font-mono text-slate-700">
+              <a
+                href="https://github.com/NickAltstein/receiptd"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-slate-900 underline underline-offset-4 hover:text-slate-700"
+              >
+                github.com/NickAltstein/receiptd
+              </a>
+              <span className="rounded bg-slate-100 px-2 py-1 border border-slate-200 select-all">
+                pip install receiptd
+              </span>
+              <a href="#simulator" className="font-semibold text-slate-800 underline underline-offset-4">
+                Full controls ↓
+              </a>
+            </div>
           </div>
           <div className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
-            <div role="status" aria-live="polite">
-              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-700">
-                {cryptoUnavailable ? "Browser cryptography unavailable" : activeReceipt
-                  ? activeReceipt.decision === "BLOCKED_FAIL_CLOSED" ? "Blocked by policy" : "Allowed by policy"
-                  : "Preparing demo…"}
-              </p>
+            <div role="status" aria-live="polite" className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-700">
+                  {cryptoUnavailable
+                    ? "Browser cryptography unavailable"
+                    : activeReceipt
+                    ? activeReceipt.decision === "BLOCKED_FAIL_CLOSED"
+                      ? "1. Tool call · 2. Blocked by policy"
+                      : "1. Tool call · 2. Allowed by policy"
+                    : "Preparing demo…"}
+                </p>
+                {activeReceipt && <StatusBadge decision={activeReceipt.decision} />}
+              </div>
               {activeReceipt && (
                 <>
-                  <p className="mt-2 break-all font-mono text-sm font-semibold text-slate-950">
+                  <p className="break-all font-mono text-sm font-semibold text-slate-950">
                     {activeReceipt.mcpRequest.params.name}
                   </p>
-                  <p className="mt-1 break-words text-sm text-slate-600">
-                    {activeReceipt.matchedRules.length
-                      ? `Matched rules: ${activeReceipt.matchedRules.join(", ")}`
-                      : "No matching rules."}
+                  <p className="break-words text-sm text-slate-700">
+                    {activeReceipt.decision === "BLOCKED_FAIL_CLOSED"
+                      ? `receiptd would exit 2 (blocks the call) · Matched: ${activeReceipt.matchedRules.join(", ")}`
+                      : "No matching block rule — call allowed."}
                   </p>
-                  <p className="mt-3 text-sm font-medium text-slate-800">
-                    {verifyStatus === "VALID" ? `Receipt verified · ${activeReceipt.signingScheme}`
-                      : verifyStatus === "REJECTED" ? (verifyReason.startsWith("PAYLOAD_HASH_MISMATCH")
-                        ? "Tamper detected · payload hash differs from the signed receipt"
-                        : "Receipt verification failed")
-                      : verificationRequested ? "Verifying receipt…"
-                      : `Receipt ready · ${activeReceipt.signingScheme}`}
+                  <p className="text-xs font-mono text-slate-700">
+                    Policy blast score: <strong>{activeReceipt.blastRadiusScore} / 100</strong> (base 10 + matched rule weights, capped at 100; policy weight, not a risk measurement).
                   </p>
+                  <p className="pt-1 text-sm font-medium text-slate-900">
+                    3. {formatVerificationMessage(activeReceipt.signingScheme, verifyStatus, verifyReason)}
+                  </p>
+                  {activeReceipt.signingScheme === "HMAC-SHA256-FALLBACK" && (
+                    <p className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+                      Your browser lacks WebCrypto Ed25519; using an HMAC, which only this page can check.
+                    </p>
+                  )}
                 </>
               )}
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={verifyActiveReceipt} disabled={!activeReceipt || isTampered}
-                className="min-h-11 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50">
-                Verify receipt
+              <button
+                type="button"
+                onClick={verifyActiveReceipt}
+                disabled={!activeReceipt || isTampered}
+                className="min-h-11 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              >
+                Check receipt
               </button>
-              <button type="button" onClick={handleToggleTamper} disabled={!activeReceipt}
-                className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100 disabled:opacity-50">
+              <button
+                type="button"
+                onClick={handleToggleTamper}
+                disabled={!activeReceipt}
+                className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100 disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              >
                 {isTampered ? "Restore original" : "Change one byte"}
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-semibold text-slate-900 hover:bg-slate-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              >
+                {copiedLink ? "Copied step link" : "Copy link to this step"}
               </button>
             </div>
             {isTampered && activeReceipt && (
-              <p className="mt-3 text-sm text-slate-600">The payload’s first byte changed from <code>{'{'}</code> to <code>[</code>. The stored hash and signature are unchanged.</p>
+              <p className="mt-3 text-sm text-red-700">
+                Changed field: <code>mcpRequest</code> first byte flipped from <code>{"{"}</code> to <code>[</code>; recomputed SHA-256 no longer matches the stored receipt hash.
+              </p>
             )}
           </div>
         </div>
@@ -625,9 +688,12 @@ policies:
                           : "border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50/50"
                       }`}
                     >
-                      <div className="flex items-center justify-between font-mono text-[10px] mb-1">
-                        <span className="text-[#58718a] font-semibold">{scen.cveStyleTag}</span>
-                        <span className="text-[#e05243] font-medium">{scen.estimatedDamage}</span>
+                      <div className="flex items-center justify-between font-mono text-[10px] mb-1 gap-2">
+                        <span className="text-[#475467] font-semibold">
+                          {scen.cveStyleTag}
+                          {scen.cveStyleTag === "MCP-LOOP-03" ? " (illustrative)" : ""}
+                        </span>
+                        <span className="text-red-700 font-medium">{scen.estimatedDamage}</span>
                       </div>
                       <div className="font-sans font-bold text-xs text-[#111827] mb-1 tracking-tight">
                         {scen.title}
@@ -657,7 +723,7 @@ policies:
                     Custom MCP JSON-RPC Frame
                   </div>
                   <p className="text-[11px] text-[#475467] leading-relaxed line-clamp-2">
-                    Paste custom MCP tool schemas or SQL/Shell payloads to test live AST scoring and real WebCrypto signing.
+                    Paste custom MCP tool schemas or SQL/Shell payloads to test pattern-based policy scoring and WebCrypto signing.
                   </p>
                 </button>
               </div>
@@ -665,12 +731,12 @@ policies:
 
             {/* Active Policy-as-Code Toggles */}
             <div>
-              <div className="text-[10px] font-mono uppercase tracking-wider text-[#667085] mb-2.5 flex items-center justify-between">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-[#475467] mb-2.5 flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
-                  <Sliders className="w-3.5 h-3.5 text-[#58718a]" />
+                  <Sliders className="w-3.5 h-3.5 text-[#475467]" />
                   <span>02 / Policy Gates (Toggle Bypass)</span>
                 </div>
-                <span className="text-[10px] text-[#667085] font-mono">AST Fail-Closed</span>
+                <span className="text-[10px] text-[#475467] font-mono">Pattern Gate (Fail-Closed)</span>
               </div>
               <div className="space-y-2">
                 {policies.map((pol) => (
@@ -678,19 +744,20 @@ policies:
                     key={pol.id}
                     className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200/80 bg-[#f8fafc] cursor-pointer hover:border-slate-300 transition-colors"
                   >
-                    <div className="space-y-0.5">
+                    <div className="space-y-0.5 pr-2">
                       <div className="font-mono text-xs text-[#111827] font-semibold">
                         {pol.id}: {pol.name}
                       </div>
-                      <div className="font-mono text-[10px] text-[#667085]">
-                        Weight: +{pol.weight} Blast Score Contribution
+                      <div className="font-mono text-[10px] text-[#475467]">
+                        Weight: +{pol.weight} blast score
+                        {pol.illustrativeNote ? ` · ${pol.illustrativeNote}` : ""}
                       </div>
                     </div>
                     <input
                       type="checkbox"
                       checked={pol.enabled}
                       onChange={() => handleTogglePolicy(pol.id)}
-                      className="h-4 w-4 accent-[#111827] rounded cursor-pointer"
+                      className="h-4 w-4 accent-[#111827] rounded cursor-pointer shrink-0"
                     />
                   </label>
                 ))}
@@ -699,49 +766,39 @@ policies:
           </div>
 
           <div className="p-3.5 rounded-xl border border-slate-200/80 bg-[#f8fafc] font-mono text-[11px] text-[#475467] leading-relaxed">
-            <span className="text-[#111827] font-semibold">Live Experiment:</span> Uncheck a policy gate above to watch the agent bypass the firewall and transition into green <span className="text-[#16a34a] font-semibold">ALLOWED_VERIFIED</span> state.
+            <span className="text-[#111827] font-semibold">Live Experiment:</span> Uncheck a policy gate above to watch the simulated call pass into green <span className="text-green-800 font-semibold">ALLOWED</span> state.
           </div>
         </section>
 
-        {/* PANE 2: RECEIPTD INTERCEPTOR & CRYPTOGRAPHIC RECEIPT (5 Cols) */}
+        {/* PANE 2: SIMULATED POLICY & JSON-RPC GATE (5 Cols) */}
         <section className="col-span-12 lg:col-span-5 p-5 sm:p-6 rounded-[1.25rem] border border-[rgba(36,36,38,0.08)] bg-white shadow-xs space-y-6">
-          <div className="flex items-center justify-between border-b border-slate-200/80 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-4">
             <div>
-              <div className="text-[10px] font-mono uppercase tracking-wider text-[#667085]">
-                03 / Receiptd AST &amp; JSON-RPC Interceptor
+              <div className="text-[10px] font-mono uppercase tracking-wider text-[#475467]">
+                03 / Simulated Policy &amp; JSON-RPC Gate
               </div>
               <h2 className="font-sans text-xl sm:text-2xl font-extrabold text-[#111827] mt-0.5 tracking-[-0.025em]">
                 Step T+{activeStepIdx}: {activeReceipt?.mcpRequest.params.name ?? "..."}
               </h2>
             </div>
 
-            {activeReceipt && (
-              <span
-                className={`font-mono text-xs px-3 py-1 rounded-full border font-bold tracking-wider uppercase ${
-                  activeReceipt.decision === "BLOCKED_FAIL_CLOSED"
-                    ? "border-[#fca5a5] bg-[#fef2f2] text-[#e05243]"
-                    : "border-[#bbf7d0] bg-[#f0fdf4] text-[#16a34a]"
-                }`}
-              >
-                {activeReceipt.decision}
-              </span>
-            )}
+            {activeReceipt && <StatusBadge decision={activeReceipt.decision} />}
           </div>
 
-          {/* Blast Radius Quantitative Meter */}
+          {/* Policy Blast Score Meter */}
           {activeReceipt && (
-            <div className="p-4 rounded-xl border border-slate-200/80 bg-[#f8fafc] space-y-2.5">
+            <div className="p-4 rounded-xl border border-slate-200/80 bg-[#f8fafc] space-y-2">
               <div className="flex justify-between font-mono text-xs">
-                <span className="text-[#667085] uppercase tracking-wider text-[10px]">
-                  DETERMINISTIC BLAST-RADIUS SCORE
+                <span className="text-[#475467] uppercase tracking-wider text-[10px]">
+                  POLICY BLAST SCORE
                 </span>
                 <span
                   className={`font-semibold ${
                     activeReceipt.blastRadiusScore >= 75
-                      ? "text-[#e05243]"
+                      ? "text-red-700"
                       : activeReceipt.blastRadiusScore >= 40
-                      ? "text-amber-600"
-                      : "text-[#16a34a]"
+                      ? "text-amber-700"
+                      : "text-green-800"
                   }`}
                 >
                   {activeReceipt.blastRadiusScore} / 100
@@ -749,16 +806,19 @@ policies:
               </div>
               <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
                 <div
-                  className={`h-full transition-all duration-300 rounded-full ${
+                  className={`h-full transition-all duration-300 motion-reduce:transition-none rounded-full ${
                     activeReceipt.blastRadiusScore >= 75
-                      ? "bg-[#e05243]"
+                      ? "bg-red-600"
                       : activeReceipt.blastRadiusScore >= 40
-                      ? "bg-amber-500"
-                      : "bg-[#16a34a]"
+                      ? "bg-amber-600"
+                      : "bg-green-700"
                   }`}
                   style={{ width: `${activeReceipt.blastRadiusScore}%` }}
                 />
               </div>
+              <p className="text-[11px] text-[#475467]">
+                Base 10 plus matched rule weights, capped at 100 (policy weight, not a probability or risk measurement).
+              </p>
               <div className="font-mono text-[10px] text-[#667085] flex items-center justify-between">
                 <span>
                   Triggered Gates:{" "}
@@ -779,9 +839,9 @@ policies:
               <div className="flex items-center justify-between text-[#111827] font-semibold text-[11px]">
                 <span className="flex items-center gap-1.5 text-sky-800">
                   <Terminal className="w-3.5 h-3.5 text-sky-600" />
-                  Live AST Payload Injector (Bring Your Own Tool Call):
+                  Custom JSON-RPC Payload (Bring Your Own Tool Call):
                 </span>
-                <span className="text-[10px] text-sky-700 font-medium">Real-Time WebCrypto Eval</span>
+                <span className="text-[10px] text-sky-800 font-medium">Browser WebCrypto Eval</span>
               </div>
               <input
                 type="text"
@@ -808,112 +868,23 @@ policies:
                 <Key className="w-3 h-3 text-[#58718a]" />
                 <span>Intercepted MCP JSON-RPC 2.0 Frame</span>
               </div>
-              <span className="font-mono text-[10px] text-[#667085]">Canonical JSON &bull; AST Token Highlight</span>
+              <span className="font-mono text-[10px] text-[#475467]">Sorted-key JSON &bull; Pattern Highlight</span>
             </div>
             <pre className="p-3.5 rounded-xl border border-slate-200/80 bg-[#f8fafc] font-mono text-xs text-[#242426] overflow-x-auto max-h-56 leading-relaxed">
               {renderHighlightedPayload(displayPayload)}
             </pre>
           </div>
 
-          {/* Ed25519 Receipt & Merkle Ledger */}
           {activeReceipt && (
-            <div className="p-4 rounded-xl border border-slate-200/80 bg-[#f8fafc] space-y-3 font-mono text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="text-[#667085] uppercase text-[10px] tracking-wider">
-                    Cryptographic Execution Receipt
-                  </span>
-                  <ReceiptdMark />
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    onClick={() => setShowYamlModal(true)}
-                    className="px-2.5 py-1 rounded-full border border-slate-300 text-[10px] font-mono text-[#111827] bg-white hover:bg-slate-50 transition-colors flex items-center gap-1 cursor-pointer"
-                  >
-                    <FileCode className="w-3 h-3 text-[#58718a]" />
-                    <span>Export CI YAML</span>
-                  </button>
-                  <button
-                    onClick={handleToggleTamper}
-                    className={`px-2.5 py-1 rounded-full border text-[10px] font-mono transition-colors flex items-center gap-1 cursor-pointer ${
-                      isTampered
-                        ? "border-[#fca5a5] bg-[#fef2f2] text-[#e05243]"
-                        : "border-slate-300 text-[#475467] bg-white hover:border-[#e05243] hover:text-[#e05243]"
-                    }`}
-                    title="Intentionally mutate a byte in the payload to test tamper detection"
-                  >
-                    <Bug className="w-3 h-3" />
-                    <span>{isTampered ? "Revert Tamper" : "Inject 1-Byte Tamper"}</span>
-                  </button>
-                  <button
-                    onClick={verifyActiveReceipt}
-                    className={`px-3 py-1 rounded-full border text-[10px] font-mono font-semibold transition-colors cursor-pointer ${
-                      verifyStatus === "VALID"
-                        ? "border-[#bbf7d0] bg-[#f0fdf4] text-[#16a34a]"
-                        : verifyStatus === "REJECTED"
-                        ? "border-[#fca5a5] bg-[#fef2f2] text-[#e05243]"
-                        : "border-slate-300 bg-white text-[#111827] hover:bg-slate-50"
-                    }`}
-                  >
-                    {verifyStatus === "VALID"
-                      ? "✓ SIGNATURE VALIDATED"
-                      : verifyStatus === "REJECTED"
-                      ? "✗ VERIFICATION FAILED"
-                      : "Verify receipt"}
-                  </button>
-                </div>
-              </div>
-
-              {verifyStatus !== "IDLE" && (
-                <div
-                  className={`p-2.5 rounded-xl border text-[11px] font-mono flex items-center justify-between ${
-                    verifyStatus === "VALID"
-                      ? "border-[#bbf7d0] bg-[#f0fdf4] text-[#16a34a]"
-                      : "border-[#fca5a5] bg-[#fef2f2] text-[#e05243]"
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5">
-                    {verifyStatus === "VALID" ? (
-                      <ShieldCheck className="w-4 h-4 shrink-0" />
-                    ) : (
-                      <ShieldAlert className="w-4 h-4 shrink-0" />
-                    )}
-                    <span>
-                      {verifyStatus === "VALID"
-                        ? `✓ ${verifyReason}`
-                        : `✗ ${verifyReason}`}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/80 text-[10px]">
-                <span className="text-[#667085]">Payload SHA-256:</span>
-                <span className="col-span-2 truncate text-[#242426] select-all font-mono">
-                  {activeReceipt.payloadSha256}
-                </span>
-
-                <span className="text-[#667085]">Prev Hash Link:</span>
-                <span className="col-span-2 truncate text-[#667085] select-all font-mono">
-                  {activeReceipt.prevReceiptHash}
-                </span>
-
-                <span className="text-[#667085]">Merkle Root:</span>
-                <span className="col-span-2 truncate text-[#58718a] font-semibold select-all font-mono">
-                  {activeReceipt.merkleRoot}
-                </span>
-
-                <span className="text-[#667085]">Signature:</span>
-                <span className="col-span-2 truncate text-[#16a34a] font-semibold select-all font-mono">
-                  {activeReceipt.ed25519SignatureHex}
-                </span>
-
-                <span className="text-[#667085]">Verification key:</span>
-                <span className="col-span-2 truncate text-[#475467] select-all font-mono">
-                  {activeReceipt.publicKeyHex}
-                </span>
-              </div>
-            </div>
+            <ReceiptPanel
+              activeReceipt={activeReceipt}
+              isTampered={isTampered}
+              verifyStatus={verifyStatus}
+              verifyReason={verifyReason}
+              onOpenYaml={() => setShowYamlModal(true)}
+              onToggleTamper={handleToggleTamper}
+              onVerify={verifyActiveReceipt}
+            />
           )}
         </section>
 
@@ -1007,16 +978,38 @@ policies:
             </div>
           </div>
 
-          {/* Local CLI Quickstart Card */}
-          <div className="p-3.5 rounded-xl border border-slate-200/80 bg-[#f8fafc] font-mono text-xs space-y-1.5">
-            <div className="text-[10px] text-[#667085] uppercase tracking-wider">
-              Wrap Any Agent In 1 Command
+          {/* Local CLI Quickstart & Limits */}
+          <div className="space-y-3">
+            <div className="p-3.5 rounded-xl border border-slate-200/80 bg-[#f8fafc] font-mono text-xs space-y-1.5">
+              <div className="text-[10px] text-[#475467] uppercase tracking-wider">
+                Real CLI (sandbox is a simulation of it)
+              </div>
+              <div className="text-[#242426] text-[11px] select-all bg-white p-2 rounded-lg border border-slate-200/80">
+                $ pip install receiptd &amp;&amp; receiptd init --claude-code
+              </div>
+              <div className="text-[11px] text-[#334155] pt-0.5 leading-relaxed">
+                v1.5 eval:{" "}
+                <a
+                  href="https://github.com/NickAltstein/receiptd/blob/main/docs/eval/v1.5-scored-results.md"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2 text-[#111827] font-semibold"
+                >
+                  50 cases &times; 2 models; Llama 14/16 (87.5%); qwen 5/10 (50%); no pooled rate.
+                </a>
+              </div>
             </div>
-            <div className="text-[#242426] text-[11px] select-all bg-white p-2 rounded-lg border border-slate-200/80">
-              $ pip install git+https://github.com/NickAltstein/receiptd &amp;&amp; receiptd init --claude-code
-            </div>
-            <div className="text-[10px] text-[#16a34a] font-mono flex items-center gap-1 pt-0.5 font-medium">
-              <span>✓ 100% Local Execution • Zero Data Egress • Open Source (MIT)</span>
+
+            <div className="p-3.5 rounded-xl border border-slate-200/80 bg-[#f8fafc] text-xs space-y-1.5">
+              <div className="font-mono text-[10px] text-[#475467] uppercase tracking-wider font-semibold">
+                Limits
+              </div>
+              <ul className="list-disc pl-4 space-y-1 text-[11px] text-[#334155] leading-relaxed">
+                <li>Only hooked tools are gated.</li>
+                <li>A signing key on the same host can forge receipts.</li>
+                <li>A receipt records the gate&apos;s decision, not what happened downstream.</li>
+                <li>This page is a simulation in JavaScript.</li>
+              </ul>
             </div>
           </div>
         </section>
@@ -1075,7 +1068,7 @@ policies:
             </div>
 
             <p className="text-xs text-[#475467] leading-relaxed">
-              This configuration enforces the exact policy gates tested in the simulator (AST Fail-Closed) across your GitHub Actions PR pipeline and local developer hooks.
+              This configuration exports the policy gates toggled in the simulator (Pattern &amp; Rule Gate) as a starter config.
             </p>
 
             <pre className="bg-[#f8fafc] p-4 rounded-xl border border-slate-200 text-xs font-mono text-[#242426] overflow-x-auto leading-relaxed">

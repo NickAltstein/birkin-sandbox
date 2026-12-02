@@ -439,26 +439,25 @@ policies:
 
   return (
     <div className="min-h-screen bg-[#ebeff5] text-[#242426] font-sans selection:bg-[#9EFFA9] selection:text-[#111827]">
-      {/* Top Floating Header Bar Aligned with AuditGPT Design System */}
+      {/* Top floating header bar with the Receiptd lockup */}
       <header className="sticky top-3 z-40 mx-auto max-w-7xl px-4 py-2">
         <nav className="flex items-center justify-between gap-4 rounded-full border border-slate-200/80 bg-white/95 px-3 py-2.5 shadow-xs sm:px-5 backdrop-blur-md">
           <div className="flex items-center gap-3.5 whitespace-nowrap shrink-0">
             <a
-              href="https://auditgpt.ai"
-              className="flex shrink-0 items-center gap-[6px] whitespace-nowrap text-[#0b100d]"
-              aria-label="AuditGPT home"
+              href="https://github.com/NickAltstein/receiptd"
+              className="flex shrink-0 items-center whitespace-nowrap"
+              aria-label="Receiptd on GitHub"
             >
               <img
-                src="/logo-shield-pale-outline.png"
-                alt=""
-                width={44}
-                height={47}
-                className="h-auto w-8 shrink-0 sm:w-11"
+                src="/receiptd-lockup-black.png"
+                alt="Receiptd"
+                width={501}
+                height={128}
+                className="h-6 w-auto shrink-0 sm:h-7"
               />
-              <span className="text-xl font-extrabold tracking-[-0.055em] sm:text-[25px]">AuditGPT</span>
             </a>
             <span className="hidden xl:inline-flex items-center rounded-full bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#475467] whitespace-nowrap shrink-0">
-              Receiptd policy simulation
+              Policy simulation
             </span>
           </div>
 
@@ -1017,15 +1016,17 @@ policies:
 
       {/* Clean Minimal Footer */}
       <footer className="border-t border-slate-200/80 bg-white/60 px-6 py-4 mt-8">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs text-[#667085]">
-          <div className="flex items-center gap-2">
+        <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-4 font-mono text-xs text-[#667085] whitespace-nowrap">
+          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+            <img src="/receiptd-lockup-black.png" alt="Receiptd" width={501} height={128} className="h-4 w-auto opacity-80" />
+            <span>&bull;</span>
             <span>&copy; 2026 AuditGPT.ai</span>
             <span>&bull;</span>
             <span>Runtime Evidence: <a href="https://github.com/NickAltstein/receiptd" target="_blank" rel="noopener noreferrer" className="text-[#16a34a] font-semibold hover:underline">Receiptd</a></span>
             <span>&bull;</span>
             <span>Trace Replay: <a href="https://github.com/NickAltstein/infini" target="_blank" rel="noopener noreferrer" className="text-[#58718a] font-semibold hover:underline">INFINI</a></span>
           </div>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1">
             <a href="https://auditgpt.ai" className="hover:text-[#111827] transition-colors">
               &larr; Return to AuditGPT.ai
             </a>

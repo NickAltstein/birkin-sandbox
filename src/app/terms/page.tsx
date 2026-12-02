@@ -15,8 +15,9 @@ export default function TermsPage() {
             href="/"
             className="font-mono text-xs text-[#58718a] hover:underline flex items-center gap-1.5"
           >
-            &larr; Back to AuditGPT Sandbox
+            &larr; Back to the sandbox
           </Link>
+          <img src="/receiptd-lockup-black.png" alt="Receiptd" width={501} height={128} className="h-6 w-auto" />
           <span className="font-mono text-xs text-[#667085]">Legal / Terms</span>
         </div>
 

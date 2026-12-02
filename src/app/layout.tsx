@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     description:
       "Browser-side simulation of Receiptd's PreToolUse policy gate with sorted-key JSON receipts and one-byte tamper detection.",
     url: "https://sandbox.auditgpt.ai",
-    siteName: "AuditGPT Sandbox",
+    siteName: "Receiptd Policy Simulation",
     images: [
       {
         url: "/og-sandbox.png",

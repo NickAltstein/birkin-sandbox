@@ -2,12 +2,14 @@ import { describe, test, expect } from "bun:test";
 import {
   canonicalizeJson,
   initSignerContext,
+  initHmacFallbackContext,
   sha256Hex,
   computeMerkleRoot,
   signPayloadHash,
   verifyReceiptIntegrity,
   evaluateAndSignMCPCall,
   formatLatency,
+  formatVerificationMessage,
   DEFAULT_POLICIES,
   type MCPToolCall,
 } from "../lib/birkin-engine";
@@ -54,7 +56,17 @@ describe("Birkin Deterministic Crypto Engine & Policy Firewall", () => {
 
     const result = await verifyReceiptIntegrity(ctx, payload, hash, sig);
     expect(result.valid).toBe(true);
-    expect(result.reason).toContain("VERIFIED");
+    if (ctx.scheme === "Ed25519") {
+      expect(result.reason).toBe("SIGNATURE_CHECK_PASSED (Ed25519)");
+      expect(formatVerificationMessage(ctx.scheme, "VALID", result.reason)).toBe(
+        "Signature check passed · Ed25519"
+      );
+    } else {
+      expect(result.reason).toContain("HMAC_CHECK_PASSED");
+      expect(formatVerificationMessage(ctx.scheme, "VALID", result.reason)).toBe(
+        "HMAC check passed (this page only, not a signature)"
+      );
+    }
   });
 
   test("Tamper Detection: Trips fail-closed on 1-byte payload corruption", async () => {
@@ -87,7 +99,7 @@ describe("Birkin Deterministic Crypto Engine & Policy Firewall", () => {
 
     const result = await verifyReceiptIntegrity(ctx, payload, hash, corruptedSig);
     expect(result.valid).toBe(false);
-    expect(result.reason).toContain("SIGNATURE_VERIFICATION_FAILED");
+    expect(result.reason).toContain("SIGNATURE_CHECK_FAILED");
   });
 
   test("Merkle Tree: Generates deterministic root hash", async () => {
@@ -158,10 +170,55 @@ describe("Birkin Deterministic Crypto Engine & Policy Firewall", () => {
       ctx
     );
 
-    expect(receipt.decision).toBe("ALLOWED_VERIFIED");
+    expect(receipt.decision).toBe("ALLOWED");
     expect(receipt.blastRadiusScore).toBe(10);
     expect(receipt.matchedRules.length).toBe(0);
     expect(receipt.latencyMs).toBeGreaterThan(0);
+  });
+
+  test("HMAC fallback: labels scheme explicitly and never calls it a signature", async () => {
+    const hmacCtx = await initHmacFallbackContext();
+    expect(hmacCtx.scheme).toBe("HMAC-SHA256-FALLBACK");
+    expect(hmacCtx.publicKeyHex.startsWith("hmac-fp:")).toBe(true);
+
+    const payload = canonicalizeJson({ decision: "ALLOWED", step: 1 });
+    const hash = await sha256Hex(payload);
+    const mac = await signPayloadHash(hmacCtx, hash);
+    const result = await verifyReceiptIntegrity(hmacCtx, payload, hash, mac);
+
+    expect(result.valid).toBe(true);
+    expect(result.reason).toBe(
+      "HMAC_CHECK_PASSED (HMAC-SHA256-FALLBACK — this page only, not a signature)"
+    );
+    expect(formatVerificationMessage(hmacCtx.scheme, "VALID", result.reason)).toBe(
+      "HMAC check passed (this page only, not a signature)"
+    );
+  });
+
+  test("Blast score: sums base 10 + matched rule weights and caps at 100", async () => {
+    const ctx = await initSignerContext();
+    const multiMatchCall: MCPToolCall = {
+      jsonrpc: "2.0",
+      id: "call-cap",
+      method: "tools/call",
+      params: {
+        name: "shell.execute_command",
+        arguments: {
+          command: "cat .env && psql -c 'DROP TABLE users;'",
+        },
+      },
+    };
+    const receipt = await evaluateAndSignMCPCall(
+      multiMatchCall,
+      DEFAULT_POLICIES,
+      1,
+      "0".repeat(64),
+      [],
+      ctx
+    );
+    expect(receipt.matchedRules).toContain("POL-01");
+    expect(receipt.matchedRules).toContain("POL-02");
+    expect(receipt.blastRadiusScore).toBe(100);
   });
 
   test("Latency formatting: handles sub-0.01ms, measured floats, and idle", () => {
